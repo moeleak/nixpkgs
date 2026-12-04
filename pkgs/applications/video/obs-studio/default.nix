@@ -280,6 +280,24 @@ stdenv.mkDerivation (finalAttrs: {
 
       # libobs and obs-frontend-api to build plugins with
       cmake --install . --component Development --prefix $out
+
+      # Where plugins look for libobs on Linux: its CMake package, headers and
+      # pkg-config file lead to the framework.
+      mkdir -p $out/lib/cmake/libobs $out/lib/pkgconfig $out/include/obs
+      for config in libobsConfig libobsConfigVersion; do
+        echo "include($out/Frameworks/libobs.framework/Resources/cmake/$config.cmake)" \
+          > $out/lib/cmake/libobs/$config.cmake
+      done
+      lndir -silent $out/Frameworks/libobs.framework/Headers $out/include/obs
+      cat > $out/lib/pkgconfig/libobs.pc <<EOF
+      prefix=$out
+      includedir=\''${prefix}/include
+      Name: libobs
+      Description: OBS Studio core compositor library
+      Version: ${finalAttrs.version}
+      Libs: -F\''${prefix}/Frameworks -framework libobs
+      Cflags: -I\''${includedir} -DHAVE_OBSCONFIG_H
+      EOF
     ''
   );
 
