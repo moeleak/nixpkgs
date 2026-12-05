@@ -1,7 +1,7 @@
 {
   lib,
   stdenv,
-  stdenvNoCC,
+  runCommand,
   obs-studio,
   symlinkJoin,
   makeWrapper,
@@ -17,54 +17,30 @@ let
   pluginArguments = lib.lists.concatMap (plugin: plugin.obsWrapperArguments or [ ]) plugins;
 in
 if stdenv.hostPlatform.isDarwin then
-  # OBS.app, which starts OBS with the plugins' bundles
-  # (lib/obs-plugins/*.plugin) in OBS_PLUGINS_PATH. OBS loads its own modules
-  # from the bundle it runs from, which has copies of obs-studio's
-  # executables and links to the rest of its bundle.
-  stdenvNoCC.mkDerivation {
-    name = "wrapped-${obs-studio.name}";
-
-    nativeBuildInputs = [ makeBinaryWrapper ];
-
-    dontUnpack = true;
-    # The executables are copied as they are, signed.
-    dontFixup = true;
-
-    installPhase = ''
-      runHook preInstall
-
-      original=${obs-studio}/Applications/OBS.app
-      app=$out/Applications/OBS.app
-      mkdir -p $app/Contents/MacOS $out/lib/obs-plugins $out/bin
-      for entry in $original/Contents/*; do
-        case ''${entry##*/} in
-          MacOS | Info.plist) ;;
-          *) ln -s $entry $app/Contents/ ;;
-        esac
-      done
-      cp $original/Contents/MacOS/* $app/Contents/MacOS/
+  # An OBS.app that starts obs-studio's OBS with the plugins' bundles
+  # (lib/obs-plugins/*.plugin) in OBS_PLUGINS_PATH.
+  runCommand "wrapped-${obs-studio.name}"
+    {
+      nativeBuildInputs = [ makeBinaryWrapper ];
+      inherit (obs-studio) meta;
+      passthru = obs-studio.passthru // {
+        unwrapped = obs-studio;
+      };
+    }
+    ''
+      original=${obs-studio}/Applications/OBS.app/Contents
+      contents=$out/Applications/OBS.app/Contents
+      mkdir -p $contents/MacOS $out/lib/obs-plugins $out/bin
+      ln -s $original/Info.plist $original/Resources $contents/
       ${lib.concatMapStrings (plugin: ''
         ln -s ${plugin}/lib/obs-plugins/*.plugin $out/lib/obs-plugins/
       '') plugins}
-
-      # CEF finds its helpers (OBS Helper.app) by the name of the running
-      # executable, so OBS keeps its name, and the bundle starts the wrapper.
-      sed '/<key>CFBundleExecutable<\/key>/{n;s/>OBS</>OBS Studio</;}' \
-        $original/Contents/Info.plist > $app/Contents/Info.plist
-      makeBinaryWrapper $app/Contents/MacOS/OBS "$app/Contents/MacOS/OBS Studio" \
+      makeBinaryWrapper $original/MacOS/OBS $contents/MacOS/OBS \
         ${lib.concatStringsSep " " (
           [ "--set OBS_PLUGINS_PATH $out/lib/obs-plugins" ] ++ lib.lists.unique pluginArguments
         )}
-      ln -s "../Applications/OBS.app/Contents/MacOS/OBS Studio" $out/bin/obs
-
-      runHook postInstall
-    '';
-
-    inherit (obs-studio) meta;
-    passthru = obs-studio.passthru // {
-      unwrapped = obs-studio;
-    };
-  }
+      ln -s ../Applications/OBS.app/Contents/MacOS/OBS $out/bin/obs
+    ''
 else
   symlinkJoin {
     name = "wrapped-${obs-studio.name}";
