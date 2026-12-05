@@ -17,7 +17,7 @@ let
   pluginArguments = lib.lists.concatMap (plugin: plugin.obsWrapperArguments or [ ]) plugins;
 in
 if stdenv.hostPlatform.isDarwin then
-  # OBS.app, whose executable runs with the plugins' bundles
+  # OBS.app, which starts OBS with the plugins' bundles
   # (lib/obs-plugins/*.plugin) in OBS_PLUGINS_PATH. OBS loads its own modules
   # from the bundle it runs from, which has copies of obs-studio's
   # executables and links to the rest of its bundle.
@@ -37,19 +37,25 @@ if stdenv.hostPlatform.isDarwin then
       app=$out/Applications/OBS.app
       mkdir -p $app/Contents/MacOS $out/lib/obs-plugins $out/bin
       for entry in $original/Contents/*; do
-        if [ ''${entry##*/} != MacOS ]; then ln -s $entry $app/Contents/; fi
+        case ''${entry##*/} in
+          MacOS | Info.plist) ;;
+          *) ln -s $entry $app/Contents/ ;;
+        esac
       done
       cp $original/Contents/MacOS/* $app/Contents/MacOS/
       ${lib.concatMapStrings (plugin: ''
         ln -s ${plugin}/lib/obs-plugins/*.plugin $out/lib/obs-plugins/
       '') plugins}
 
-      mv $app/Contents/MacOS/OBS $app/Contents/MacOS/.OBS-wrapped
-      makeBinaryWrapper $app/Contents/MacOS/.OBS-wrapped $app/Contents/MacOS/OBS \
+      # CEF finds its helpers (OBS Helper.app) by the name of the running
+      # executable, so OBS keeps its name, and the bundle starts the wrapper.
+      sed '/<key>CFBundleExecutable<\/key>/{n;s/>OBS</>OBS Studio</;}' \
+        $original/Contents/Info.plist > $app/Contents/Info.plist
+      makeBinaryWrapper $app/Contents/MacOS/OBS "$app/Contents/MacOS/OBS Studio" \
         ${lib.concatStringsSep " " (
           [ "--set OBS_PLUGINS_PATH $out/lib/obs-plugins" ] ++ lib.lists.unique pluginArguments
         )}
-      ln -s ../Applications/OBS.app/Contents/MacOS/OBS $out/bin/obs
+      ln -s "../Applications/OBS.app/Contents/MacOS/OBS Studio" $out/bin/obs
 
       runHook postInstall
     '';
