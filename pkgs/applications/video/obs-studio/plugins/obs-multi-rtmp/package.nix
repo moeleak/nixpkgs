@@ -47,7 +47,7 @@ stdenv.mkDerivation (finalAttrs: {
   dontWrapQtApps = true;
 
   # install dirs changed after 0.5.0.3-OBS30
-  postInstall = ''
+  postInstall = lib.optionalString stdenv.hostPlatform.isLinux ''
     mkdir -p $out/{lib,share/obs/obs-plugins/}
     mv $out/dist/obs-multi-rtmp/data $out/share/obs/obs-plugins/obs-multi-rtmp
     mv $out/dist/obs-multi-rtmp/bin/64bit $out/lib/obs-plugins
@@ -65,6 +65,6 @@ stdenv.mkDerivation (finalAttrs: {
       jk
       mistyttm
     ];
-    platforms = lib.platforms.linux;
+    inherit (obs-studio.meta) platforms;
   };
 })
