@@ -35,7 +35,7 @@ stdenv.mkDerivation rec {
 
   dontWrapQtApps = true;
 
-  postInstall = ''
+  postInstall = lib.optionalString stdenv.hostPlatform.isLinux ''
     rm -rf $out/obs-plugins
     mv $out/data $out/share/obs
   '';

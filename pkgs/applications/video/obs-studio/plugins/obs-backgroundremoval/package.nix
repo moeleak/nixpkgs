@@ -50,6 +50,17 @@ stdenv.mkDerivation rec {
     (lib.cmakeBool "CMAKE_CXX_SCAN_FOR_MODULES" false)
   ];
 
+  # On macOS, the plugin installs itself as in a home directory.
+  postInstall =
+    if stdenv.hostPlatform.isDarwin then
+      ''
+        mkdir -p $out/lib/obs-plugins
+        mv "$out/Library/Application Support/obs-studio/plugins/obs-backgroundremoval.plugin" $out/lib/obs-plugins/
+        rm -r $out/Library
+      ''
+    else
+      null;
+
   meta = {
     description = "OBS plugin to replace the background in portrait images and video";
     homepage = "https://github.com/occ-ai/obs-backgroundremoval";
