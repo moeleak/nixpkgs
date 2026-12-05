@@ -9,7 +9,6 @@
   gnused,
   gnugrep,
   gawk,
-  fish,
   man-db,
   ninja,
   getent,
@@ -165,6 +164,13 @@ stdenv.mkDerivation (finalAttrs: {
     CI = 1;
     # really skip them all https://github.com/fish-shell/fish-shell/issues/12253#issuecomment-3707996020
     FISH_CI_SAN = 1;
+  }
+  // lib.optionalAttrs (!stdenv.buildPlatform.canExecute stdenv.hostPlatform) {
+    # The docs are built by xtask, which cargo builds for the build platform
+    # and which links pcre2. For a crate built for the build platform, the
+    # pkg-config crate runs HOST_PKG_CONFIG if set, else PKG_CONFIG: the
+    # host's pkg-config, which finds the host's pcre2.
+    HOST_PKG_CONFIG = "pkg-config";
   };
 
   cargoDeps = rustPlatform.fetchCargoVendor {
@@ -291,13 +297,12 @@ stdenv.mkDerivation (finalAttrs: {
     ]))
     # Avoid warnings when building the manpages about HOME not being writable
     writableTmpDirAsHomeHook
-  ]
-  ++ lib.optionals (!stdenv.buildPlatform.canExecute stdenv.hostPlatform) [
-    # Building the docs ends up wanting to run fish_indent at build
-    # time, which obviously can't use a cross compiled fish_indent
-    # from this derivation. Pull in the build platform's fish to
-    # provide it.
-    fish
+  ];
+
+  # For xtask (see HOST_PKG_CONFIG above).
+  depsBuildBuild = lib.optionals (!stdenv.buildPlatform.canExecute stdenv.hostPlatform) [
+    pkg-config
+    pcre2
   ];
 
   buildInputs = [
@@ -311,6 +316,11 @@ stdenv.mkDerivation (finalAttrs: {
   ]
   ++ lib.optionals stdenv.hostPlatform.isDarwin [
     (lib.cmakeBool "MAC_CODESIGN_ID" false)
+  ]
+  ++ lib.optionals (!stdenv.buildPlatform.canExecute stdenv.hostPlatform) [
+    # Sphinx runs fish_indent to highlight the HTML docs: by default the one
+    # just built, which a cross build cannot run.
+    (lib.cmakeFeature "FISH_INDENT_FOR_BUILDING_DOCS" (lib.getExe' buildPackages.fish "fish_indent"))
   ];
 
   # Fish’s test suite needs to be able to look up process information and send signals.
