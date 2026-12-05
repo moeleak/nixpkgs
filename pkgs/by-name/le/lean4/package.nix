@@ -1,6 +1,9 @@
 {
   lib,
   stdenv,
+  buildPackages,
+  targetPackages,
+  bash,
   cmake,
   cctools,
   fetchFromGitHub,
@@ -18,6 +21,14 @@
 }:
 let
   cadical' = cadical.override { version = "2.1.3"; };
+
+  # Stage 1, the Lean that is installed, is compiled by stage 0, which is
+  # built first for the host. When the build platform cannot run that, stage
+  # 1 is compiled by lean4 for the build platform instead.
+  crossCompiling = !stdenv.buildPlatform.canExecute stdenv.hostPlatform;
+  # The C compiler that the installed leanc and lean.mk use: the one that
+  # built Lean, unless that runs only on the build platform.
+  hostCC = targetPackages.stdenv.cc;
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "lean4";
@@ -49,10 +60,23 @@ stdenv.mkDerivation (finalAttrs: {
     # It expects `sourceRoot` to be a git repository.
     + ''
       rm -rf src/lake/examples/git/
+    ''
+    # On Linux, libleanshared is stripped with whatever `strip` is in PATH.
+    # The installed lean.mk archives with the ar that built Lean.
+    + lib.optionalString crossCompiling ''
+      substituteInPlace src/stdlib.make.in \
+        --replace-fail 'strip --strip-unneeded' '${stdenv.cc.targetPrefix}strip --strip-unneeded'
+      substituteInPlace src/lean.mk.in \
+        --replace-fail '@CMAKE_AR@' '${lib.getExe' hostCC "${hostCC.targetPrefix}ar"}'
     '';
 
   preConfigure = ''
     patchShebangs stage0/src/bin/ src/bin/
+  ''
+  # Lake, which builds the libraries of stage 1, archives them with `ar`
+  # unless LEAN_AR names another.
+  + lib.optionalString crossCompiling ''
+    export LEAN_AR=${stdenv.cc.targetPrefix}ar
   '';
 
   nativeBuildInputs = [
@@ -71,11 +95,19 @@ stdenv.mkDerivation (finalAttrs: {
     gmp
     libuv
     openssl
+  ]
+  # For leanmake's shebang.
+  ++ lib.optionals crossCompiling [
+    bash
   ];
 
   postInstall = ''
     wrapProgram $out/bin/lean \
       --prefix PATH : ${cadical'}/bin
+  ''
+  # preConfigure gave leanmake the build platform's bash, for the build.
+  + lib.optionalString crossCompiling ''
+    patchShebangs --update --host $out/bin/leanmake
   '';
 
   nativeCheckInputs = [
@@ -98,6 +130,13 @@ stdenv.mkDerivation (finalAttrs: {
     (lib.cmakeBool "INSTALL_CADICAL" false)
     (lib.cmakeBool "USE_MIMALLOC" enableMimalloc)
     (lib.cmakeFeature "FETCHCONTENT_SOURCE_DIR_MIMALLOC" finalAttrs.mimalloc-src.outPath)
+  ]
+  ++ lib.optionals crossCompiling [
+    # No stage 0: stage 1 is compiled by lean4 for the build platform.
+    (lib.cmakeFeature "STAGE1_PREV_STAGE" "${buildPackages.lean4}")
+    # The leantar to install; else it is the one in PATH, for the build platform.
+    (lib.cmakeFeature "LEANTAR" "${lib.getExe' leangz "leantar"}")
+    (lib.cmakeFeature "STAGE1_LEANC_CC" (lib.getExe' hostCC "${hostCC.targetPrefix}cc"))
   ];
 
   nativeInstallCheckInputs = [
