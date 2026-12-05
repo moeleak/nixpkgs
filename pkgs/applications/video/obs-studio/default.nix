@@ -278,10 +278,16 @@ stdenv.mkDerivation (finalAttrs: {
       substitute ${./Info.plist} $contents/Info.plist --subst-var-by version ${finalAttrs.version}
       makeBinaryWrapper $contents/MacOS/OBS $out/bin/obs
 
-      # libobs and obs-frontend-api to build plugins with
+      # libobs and obs-frontend-api to build plugins with, and libobs where the
+      # cc-wrapper and CMake look for a dependency's frameworks
       cmake --install . --component Development --prefix $out
+      mkdir $out/Library
+      ln -s ../Frameworks $out/Library/Frameworks
     ''
   );
+
+  # For the plugins.
+  setupHook = if isDarwin then ./setup-hook.sh else null;
 
   dontWrapQtApps = isDarwin;
   dontWrapGApps = true;
