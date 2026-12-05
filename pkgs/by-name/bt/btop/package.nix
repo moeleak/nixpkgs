@@ -3,6 +3,7 @@
   config,
   stdenv,
   fetchFromGitHub,
+  fetchpatch,
   cmake,
   removeReferencesTo,
   autoAddDriverRunpath,
@@ -24,6 +25,20 @@ stdenv.mkDerivation (finalAttrs: {
     tag = "v${finalAttrs.version}";
     hash = "sha256-NujxQ6d8K+cRlwPfcoJk9XC0GDeh6Omx8x+WkCbxTcs=";
   };
+
+  patches = [
+    # On Linux, btop finds the fields of /proc/PID/stat by skipping as many
+    # spaces as the process's name had when btop first listed it. A kworker's
+    # name ends in the workqueue it ran last, and some have spaces ("rtw88_sdio:
+    # tx wq"), so the fields shift and the worker shows the most CPU btop allows
+    # (400% on four cores), with a wrong memory size and thread count.
+    # https://github.com/aristocratos/btop/pull/1856, not merged yet
+    (fetchpatch {
+      name = "btop-proc-stat-after-rename.patch";
+      url = "https://github.com/aristocratos/btop/commit/f338375116a7ea3c8566fe39a5e69828e0992c7e.patch";
+      hash = "sha256-CTrK7HpWSJjtrBAnSKfQ5Txc8p/TI+PR7FoyKZPvObA=";
+    })
+  ];
 
   nativeBuildInputs = [
     cmake
