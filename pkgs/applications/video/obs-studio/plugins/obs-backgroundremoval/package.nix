@@ -44,6 +44,10 @@ stdenv.mkDerivation rec {
     "-DUSE_SYSTEM_OPENCV=ON"
     "-DENABLE_FRONTEND_API=OFF"
     "-DENABLE_QT=OFF"
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isDarwin [
+    # clang-scan-deps does not find libc++'s headers.
+    (lib.cmakeBool "CMAKE_CXX_SCAN_FOR_MODULES" false)
   ];
 
   meta = {
@@ -54,6 +58,6 @@ stdenv.mkDerivation rec {
       zahrun
     ];
     license = lib.licenses.gpl3Plus;
-    platforms = lib.platforms.linux;
+    inherit (obs-studio.meta) platforms;
   };
 }
