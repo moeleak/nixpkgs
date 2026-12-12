@@ -1,0 +1,13 @@
+Qt reapplies the NSWindow style mask from its window flags. Request the
+full-size content view before winId() creates the window so the custom
+title shares the native title bar with the traffic lights.
+
+--- a/Telegram/lib_ui/ui/platform/mac/ui_window_mac.mm
++++ b/Telegram/lib_ui/ui/platform/mac/ui_window_mac.mm
+@@ -405,5 +405,6 @@
+ void WindowHelper::Private::init() {
++	_owner->window()->setWindowFlag(Qt::ExpandedClientAreaHint);
+ 	initOpenGL();
+ 	resolveWeakPointers();
+ 	initCustomTitle();
+ }
