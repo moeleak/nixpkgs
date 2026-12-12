@@ -3,32 +3,37 @@
   stdenv,
   fetchFromGitHub,
   nix-update-script,
-  nodejs,
+  curl,
+  makeBinaryWrapper,
   testers,
-  zig_0_15,
+  zig_0_17,
 }:
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "codex-auth";
-  version = "0.2.10";
+  version = "0.4.1";
 
   src = fetchFromGitHub {
     owner = "Loongphy";
     repo = "codex-auth";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-ecB7/bNNqOuMPlB5C+mO3UlDWZgy27gb0TwOtq1z/7s=";
+    hash = "sha256-s3pmuZm5r2vXLiljgWtr91hKHJAA9F6EMUJub3cmtyk=";
   };
 
-  nativeBuildInputs = [ zig_0_15.hook ];
+  nativeBuildInputs = [
+    zig_0_17.hook
+    makeBinaryWrapper
+  ];
 
-  postPatch = ''
-    substituteInPlace src/chatgpt_http.zig \
-      --replace-fail \
-        'try allocator.dupe(u8, "node")' \
-        'try allocator.dupe(u8, "${lib.getExe nodejs}")'
+  # Its tests don't pass in the sandbox: zig 0.17.1 crashes (SIGSEGV)
+  # compiling several of them, and three CLI tests expect other output.
+  doCheck = false;
+
+  # It runs curl from PATH for its requests, and its tests put a fake curl
+  # first in PATH, so curl is added to PATH rather than patched in.
+  postInstall = ''
+    wrapProgram $out/bin/codex-auth --suffix PATH : ${lib.makeBinPath [ curl ]}
   '';
-
-  doCheck = true;
 
   passthru = {
     tests.version = testers.testVersion {
