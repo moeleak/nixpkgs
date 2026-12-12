@@ -46,13 +46,13 @@ let
   # GPUI one: built from source, and run in the release's bundle in its place.
   interface = rustPlatform.buildRustPackage {
     pname = "maltoria-interface";
-    version = "0-unstable-2026-11-26";
+    version = "0-unstable-2026-12-12";
 
     src = fetchFromGitHub {
       owner = "moeleak";
       repo = "Maltoria";
-      rev = "65b4ff99f601fd06aaa0b99071f069a3f8aaf88c";
-      hash = "sha256-0ESCQCVkNDZDdiQCMFsVM/dtPMzuVg+C28iNbXISiyI=";
+      rev = "5fe5266592a4460cfc2ed76642d93ba879027ee5";
+      hash = "sha256-WYAU7xuYVy2J/AFSjpIOj5R3YsAQplj+y1dnZNpf614=";
     };
 
     # A standalone package beside the core it depends on by path.
