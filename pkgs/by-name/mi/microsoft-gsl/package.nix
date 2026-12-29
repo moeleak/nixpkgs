@@ -31,8 +31,14 @@ stdenv.mkDerivation (finalAttrs: {
     (lib.cmakeBool "GSL_TEST" finalAttrs.finalPackage.doCheck)
   ];
 
-  # C++17 required by latest gtest
-  env.NIX_CFLAGS_COMPILE = "-std=c++17";
+  env.NIX_CFLAGS_COMPILE = toString (
+    # C++17 required by latest gtest
+    [ "-std=c++17" ]
+    ++ lib.optionals (stdenv.cc.isClang && lib.versionAtLeast stdenv.cc.version "23") [
+      "-Wno-error=lifetime-safety-intra-tu-suggestions"
+      "-Wno-error=lifetime-safety-intra-tu-constructor-suggestions"
+    ]
+  );
 
   doCheck = true;
 
